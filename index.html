@@ -1,0 +1,149 @@
+# 社群媒體使用習慣調查問卷生成器
+*Google Apps Script V8 版本 - 修正版*
+
+---
+
+## 主要功能
+- 自動建立一份完整的「社群媒體使用習慣調查問卷」Google 表單
+- 問卷包含：基本資料、使用現況、使用目的與行為、內容偏好、滿意度、隱私安全與未來期望
+- 支援多項選擇、必填欄位及開放式回饋
+
+---
+
+## 程式碼說明與結構
+
+```javascript
+/**
+ * 創建社群媒體使用習慣調查問卷表單
+ */
+function createSocialMediaSurveyForm() {
+  try {
+    // 建立新表單與設定標題、描述
+    const form = FormApp.create('社群媒體使用習慣調查問卷');
+    form.setDescription('本調查旨在了解民眾對於社群媒體的使用習慣、喜好與滿意度。您的回答將完全匿名，僅供學術研究使用。填寫時間約需5-8分鐘，感謝您的參與！');
+    form.setCollectEmail(false);
+
+    // --- 第一部分：基本個人資訊 ---
+    addSectionBreak(form, '第一部分：基本個人資訊');
+    // 性別、年齡、教育程度、職業、居住地區等題目
+    // (題目詳情略，請參考原始碼)
+
+    // --- 第二部分：社群媒體使用現況 ---
+    addSectionBreak(form, '第二部分：社群媒體使用現況');
+    // 使用平台選擇、最常使用的平台、每天使用時間與使用時段
+
+    // --- 第三部分：使用目的與行為 ---
+    addSectionBreak(form, '第三部分：使用目的與行為');
+    // 使用目的、行為模式、發佈頻率
+
+    // --- 第四部分：內容偏好 ---
+    addSectionBreak(form, '第四部分：內容偏好');
+    // 喜歡瀏覽內容類型、偏好的內容形式
+
+    // --- 第五部分：滿意度與體驗 ---
+    addSectionBreak(form, '第五部分：滿意度與體驗');
+    // 整體滿意度、生活影響、不滿意方面
+
+    // --- 第六部分：隱私與安全 ---
+    addSectionBreak(form, '第六部分：隱私與安全');
+    // 隱私政策了解程度、隱私設定調整、使用問題
+
+    // --- 第七部分：未來期望 ---
+    addSectionBreak(form, '第七部分：未來期望');
+    // 希望改善功能、未來使用趨勢、開放式建議
+
+    // 問卷完成訊息
+    form.setConfirmationMessage('感謝您完成這份調查！您的意見對我們非常寶貴。');
+
+    // 取得表單連結並回傳結果
+    const formUrl = form.getPublishedUrl();
+    const editUrl = form.getEditUrl();
+    console.log('✅ 表單創建成功！', formUrl, editUrl);
+
+    return {
+      form,
+      publishUrl: formUrl,
+      editUrl,
+      success: true,
+      message: '社群媒體調查表單已成功創建！'
+    };
+
+  } catch (error) {
+    console.error('❌ 創建表單錯誤：', error);
+    return {
+      success: false,
+      error: error.toString(),
+      message: '創建表單時發生錯誤，請檢查程式碼。'
+    };
+  }
+}
+
+/**
+ * 新增分區標題
+ */
+function addSectionBreak(form, title) {
+  form.addSectionHeaderItem().setTitle(title);
+}
+
+/**
+ * 取得指定名稱的表單資訊
+ */
+function getFormInfo() {
+  const files = DriveApp.getFilesByName('社群媒體使用習慣調查問卷');
+  if (files.hasNext()) {
+    const file = files.next();
+    const form = FormApp.openById(file.getId());
+    return {
+      title: form.getTitle(),
+      description: form.getDescription(),
+      publishUrl: form.getPublishedUrl(),
+      editUrl: form.getEditUrl(),
+      responseCount: form.getResponses().length
+    };
+  } else {
+    console.log('❌ 找不到指定表單');
+    return null;
+  }
+}
+
+/**
+ * 刪除重複同名表單（若存在多個）
+ */
+function deleteExistingForms() {
+  const files = DriveApp.getFilesByName('社群媒體使用習慣調查問卷');
+  let deletedCount = 0;
+  while (files.hasNext()) {
+    const file = files.next();
+    file.setTrashed(true);
+    deletedCount++;
+    console.log('🗑️ 已刪除表單：' + file.getId());
+  }
+  return deletedCount;
+}
+
+/**
+ * 主函數 - 創建表單並輸出連結與訊息
+ */
+function main() {
+  console.log('🚀 開始創建社群媒體調查表單...');
+  // 可選：deleteExistingForms();
+  const result = createSocialMediaSurveyForm();
+
+  if (result.success) {
+    console.log('🎉 表單創建完成！分享連結：' + result.publishUrl);
+    // 若在試算表環境，自動寫入連結
+    try {
+      const sheet = SpreadsheetApp.getActiveSheet();
+      sheet.getRange('A1').setValue('表單建立成功！');
+      sheet.getRange('A2').setValue('分享連結：');
+      sheet.getRange('B2').setValue(result.publishUrl);
+      sheet.getRange('A3').setValue('編輯連結：');
+      sheet.getRange('B3').setValue(result.editUrl);
+      console.log('📊 表單連結已寫入試算表');
+    } catch {
+      console.log('ℹ️ 非試算表環境，跳過寫入');
+    }
+  } else {
+    console.log('❌ 表單創建失敗：' + result.message);
+  }
+}
